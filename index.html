@@ -77,6 +77,7 @@ input,textarea{width:100%;font:inherit;font-size:20px;color:var(--ink);backgroun
 .street .chev{flex:none;width:18px;font-size:16px}
 .street .cnt{font-weight:400;color:var(--mut)}
 .row{display:flex;align-items:center;gap:10px;width:100%;min-height:58px;padding:6px 12px;border-bottom:1px solid var(--line);text-align:left}
+.row .bat{font-size:18px;font-weight:600;color:var(--mut)}
 .row .shopnum{flex:none}
 .row .shopname{flex:1;min-width:0;font-size:19px;font-weight:600;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .row b{flex:1;font-size:23px;font-variant-numeric:tabular-nums;min-width:0;overflow-wrap:anywhere}
@@ -88,8 +89,10 @@ input,textarea{width:100%;font:inherit;font-size:20px;color:var(--ink);backgroun
 
 /* Formulaires et menu */
 .form{flex:1 1 0;min-height:0;overflow-y:auto;padding:8px 12px 16px;display:flex;flex-direction:column;gap:14px}
+.form>*{flex-shrink:0}
 .form label{display:flex;flex-direction:column;gap:5px;font-weight:600;color:var(--mut)}
 .form textarea{min-height:88px;resize:none}
+.err .info{color:var(--ink);font-weight:600}
 .err{color:var(--danger);font-weight:600}
 .pair{display:grid;grid-template-columns:96px 1fr;gap:8px}
 .types{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
@@ -153,7 +156,7 @@ input,textarea{width:100%;font:inherit;font-size:20px;color:var(--ink);backgroun
 <script>
 'use strict';
 const KEY='tournee-calendriers-v1', SESSION_MAX=12*3600*1000, DOORS=6, PASSES=2, BASE_FLOORS=6;
-const APP_VERSION='9 (2 décembre 2026)';
+const APP_VERSION='10 (2 décembre 2026)';
 const NEXT={A:'X',X:'R',R:'-','-':null};
 const CLS={A:'A',X:'X',R:'R','-':'K'},SHOW={A:'A',X:'X',R:'R','-':'–'};
 const LABEL={A:'Absent',X:'Vente',R:'Refus','-':'Porte condamnée'};
@@ -186,7 +189,7 @@ const newFloors=()=>Array.from({length:BASE_FLOORS},()=>({off:false}));
 const latest=()=>Math.max(...S.seasons);
 const readOnly=()=>S.season!==latest();
 const byId=id=>S.buildings.find(b=>b.id===id);
-const title=b=>(b.num?b.num+' ':'')+b.street;
+const title=b=>(b.num?b.num+' ':'')+b.street+(b.bat?' – Bât. '+b.bat:'');
 const isShop=b=>b.kind==='shop';
 const label=b=>isShop(b)?`${b.name}, ${title(b)}`:title(b);
 const SHOPLBL={X:'Vente',R:'Non'};
@@ -216,7 +219,7 @@ function renderList(){
 }
 function renderResults(){
   const q=norm(query),el=document.getElementById('results');
-  const list=S.buildings.filter(b=>norm(label(b)).includes(q)).sort((a,b)=>coll.compare(a.sname,b.sname)||coll.compare(a.stype,b.stype)||coll.compare(a.num,b.num));
+  const list=S.buildings.filter(b=>norm(label(b)).includes(q)).sort((a,b)=>coll.compare(a.sname,b.sname)||coll.compare(a.stype,b.stype)||coll.compare(a.num,b.num)||coll.compare(a.bat||'',b.bat||''));
   if(!S.buildings.length){el.innerHTML=`<div class="empty-msg">Aucune adresse. Touchez « Nouvelle adresse » en arrivant au premier immeuble ou commerce.</div>`;return}
   if(!list.length){el.innerHTML=`<div class="empty-msg">Aucune adresse ne correspond à « ${esc(query)} ».</div>`;return}
   const groups=[];for(const b of list){const k=norm(b.street);if(!groups.length||groups[groups.length-1].k!==k)groups.push({k,name:b.street,items:[]});groups[groups.length-1].items.push(b)}
@@ -231,7 +234,7 @@ function renderResults(){
       const {n,any}=summary(b);
       if(isShop(b)){const s=cells(b).shop;html+=`<button class="row" data-act="open" data-id="${b.id}"><b class="shopnum">${esc(b.num||'–')}</b><span class="shopname">${esc(b.name)}</span><span class="sum">${s?`<span class="chip ${s.s}">${SHOPLBL[s.s]}</span>`:'<em>Pas encore visité</em>'}</span></button>`;continue}
       const sum=any?['X','A','R'].filter(k=>n[k]).map(k=>`<span class="chip ${k}" aria-label="${LABEL[k]} : ${n[k]}">${k} ${n[k]}</span>`).join(''):`<em>Pas encore visité</em>`;
-      html+=`<button class="row" data-act="open" data-id="${b.id}"><b>${esc(b.num||'–')}</b><span class="sum">${sum}</span></button>`;
+      html+=`<button class="row" data-act="open" data-id="${b.id}"><b>${esc(b.num||'–')}${b.bat?` <span class="bat">Bât. ${esc(b.bat)}</span>`:''}</b><span class="sum">${sum}</span></button>`;
     }
   }
   el.innerHTML=html;
@@ -296,7 +299,7 @@ app.addEventListener('contextmenu',e=>{if(e.target.closest('.c'))e.preventDefaul
 /* ---------- Formulaire adresse ---------- */
 let formType='rue',formKind='building';
 function setKind(k){formKind=k;document.querySelectorAll('.kind button').forEach(x=>{const on=x.dataset.k===k;x.classList.toggle('on',on);x.setAttribute('aria-checked',on)});
-  const shop=k==='shop';document.getElementById('f-namewrap').hidden=!shop;document.getElementById('f-digiwrap').hidden=shop;document.getElementById('f-codewrap').hidden=shop||!document.getElementById('f-digi').checked;document.getElementById('f-err').hidden=true;if(shop)document.getElementById('f-name').focus()}
+  const shop=k==='shop';document.getElementById('f-namewrap').hidden=!shop;document.getElementById('f-digiwrap').hidden=shop;document.getElementById('f-batwrap').hidden=shop;document.getElementById('f-codewrap').hidden=shop||!document.getElementById('f-digi').checked;document.getElementById('f-err').hidden=true;if(shop)document.getElementById('f-name').focus()}
 function renderEdit(){
   const b=view.id?byId(view.id):null, names=[...new Map(S.buildings.map(x=>[norm(x.sname),x.sname])).values()].sort(coll.compare);
   formType=b?b.stype:(S.lastType||'rue');formKind=b?(b.kind||'building'):'building';
@@ -308,6 +311,7 @@ function renderEdit(){
     <label>Nom de la voie<span class="clearable"><input id="f-street" list="streets" autocomplete="off" autocapitalize="words" value="${esc(b?b.sname:S.lastStreet)}"><button type="button" data-act="clearname" aria-label="Effacer le nom">×</button></span></label></div>
     <datalist id="streets">${names.map(s=>`<option value="${esc(s)}">`).join('')}</datalist>
     <div class="types" id="types">${TYPES.map(t=>`<button type="button" class="btn ${t===formType?'on':''}" data-act="stype" data-t="${esc(t)}">${t[0].toUpperCase()+t.slice(1)}</button>`).join('')}</div>
+    <label id="f-batwrap" ${b&&isShop(b)?'hidden':''}>Bâtiment ou escalier (facultatif)<input id="f-bat" autocomplete="off" autocorrect="off" autocapitalize="characters" placeholder="Ex. : A, B, Gauche" value="${esc(b&&b.bat||'')}"></label>
     <div class="preview" id="f-prev"></div>
     <label class="check" id="f-digiwrap" ${b&&isShop(b)?'hidden':''}><input type="checkbox" id="f-digi" ${b&&b.digi?'checked':''}>Digicode (pas d'interphone)</label>
     <label id="f-codewrap" ${b&&b.digi?'':'hidden'}>Code<input id="f-code" autocomplete="off" autocorrect="off" autocapitalize="characters" value="${esc(b?b.code:'')}"></label>
@@ -317,7 +321,8 @@ function renderEdit(){
   </div>
   <div class="foot2"><button class="btn" data-act="cancel">Annuler</button><button class="btn main" data-act="saveaddr">${b?'Enregistrer':'Créer la page'}</button></div>`;
   const nm=document.getElementById('f-street'),num=document.getElementById('f-num');
-  const prev=()=>{document.getElementById('f-prev').textContent=fullStreet(formType,nm.value.trim())?(num.value.trim()+' '+fullStreet(formType,nm.value.trim())).trim():'';document.getElementById('f-err').hidden=true};
+  const prev=()=>{showPrev();document.getElementById('f-err').hidden=true};
+  document.getElementById('f-bat').addEventListener('input',prev);batRename=null;
   nm.addEventListener('focus',()=>nm.select());
   nm.addEventListener('input',()=>{const hit=S.buildings.find(x=>norm(x.sname)===norm(nm.value));if(hit)setType(hit.stype);prev()});
   num.addEventListener('input',prev);prev();
@@ -325,22 +330,30 @@ function renderEdit(){
   const dg=document.getElementById('f-digi');dg.addEventListener('change',()=>{document.getElementById('f-codewrap').hidden=!dg.checked;if(dg.checked)document.getElementById('f-code').focus()});
   if(!b)num.focus();
 }
-function setType(t){formType=t;document.querySelectorAll('#types .btn').forEach(x=>x.classList.toggle('on',x.dataset.t===t));const n=document.getElementById('f-street').value.trim(),m=document.getElementById('f-num').value.trim();document.getElementById('f-prev').textContent=(m+' '+fullStreet(t,n)).trim()}
+function showPrev(){const n=document.getElementById('f-street').value.trim(),m=document.getElementById('f-num').value.trim(),bt=formKind==='shop'?'':document.getElementById('f-bat').value.trim();
+  document.getElementById('f-prev').textContent=n?(m+' '+fullStreet(formType,n)).trim()+(bt?' – Bât. '+bt:''):''}
+function setType(t){formType=t;document.querySelectorAll('#types .btn').forEach(x=>x.classList.toggle('on',x.dataset.t===t));showPrev()}
+let batRename=null;
+function otherBat(id){const ex=byId(id),inp=document.getElementById('f-bat'),used=new Set(S.buildings.filter(x=>!isShop(x)&&normNum(x.num)===normNum(ex.num)&&norm(x.street)===norm(ex.street)).map(x=>norm(x.bat||'')));
+  const L='ABCDEFGH'.split('');batRename=ex.bat?null:id;if(batRename)used.add('a');
+  inp.value=(L.find(l=>!used.has(norm(l)))||'');showPrev();const err=document.getElementById('f-err');
+  err.innerHTML=`<span class="info">${batRename?'Le bâtiment déjà enregistré deviendra « Bât. A ». Vous pourrez renommer les deux.':'Indiquez le nom de ce bâtiment.'}</span>`;err.hidden=false;inp.focus();inp.select()}
 function saveAddr(force){
   const val=id=>document.getElementById(id).value.trim();
-  const shop=formKind==='shop',name=val('f-name'),num=val('f-num'),sname=val('f-street'),digi=!shop&&document.getElementById('f-digi').checked,code=digi?val('f-code'):'',notes=val('f-notes'),err=document.getElementById('f-err'),street=fullStreet(formType,sname);
+  const shop=formKind==='shop',name=val('f-name'),bat=shop?'':val('f-bat'),num=val('f-num'),sname=val('f-street'),digi=!shop&&document.getElementById('f-digi').checked,code=digi?val('f-code'):'',notes=val('f-notes'),err=document.getElementById('f-err'),street=fullStreet(formType,sname);
   if(shop&&!name){err.textContent='Indiquez le nom du commerce.';err.hidden=false;err.scrollIntoView();return}
   if(!sname){err.textContent='Indiquez le nom de la voie.';err.hidden=false;return}
-  const dup=S.buildings.find(x=>x.id!==view.id&&isShop(x)===shop&&normNum(x.num)===normNum(num)&&norm(x.street)===norm(street)&&(!shop||norm(x.name)===norm(name)));
-  if(dup){err.innerHTML=`${shop?esc(label(dup)):'Le '+esc(title(dup))} existe déjà.<button class="btn" style="margin-top:8px" data-act="open" data-id="${dup.id}">Ouvrir sa page</button>`;err.hidden=false;err.scrollIntoView();return}
+  const dup=S.buildings.find(x=>x.id!==view.id&&isShop(x)===shop&&normNum(x.num)===normNum(num)&&norm(x.street)===norm(street)&&(shop?norm(x.name)===norm(name):norm(x.bat||'')===norm(bat)||(x.id===batRename&&norm(bat)==='a')));
+  if(dup){err.innerHTML=`${shop?esc(label(dup)):'Le '+esc(title(dup))} existe déjà.<button class="btn" style="margin-top:8px" data-act="open" data-id="${dup.id}">Ouvrir sa page</button>${shop?'':`<button class="btn" style="margin-top:8px" data-act="otherbat" data-id="${dup.id}">C'est un autre bâtiment</button>`}`;err.hidden=false;err.scrollIntoView();return}
   if(!force){const n=norm(sname),others=S.buildings.filter(x=>x.id!==view.id);
     if(!others.some(x=>norm(x.sname)===n)){
       const near=others.find(x=>{const m=norm(x.sname);return n.length>=4&&levenshtein(n,m)<=(n.length<8?1:2)});
       if(near){err.innerHTML=`Vouliez-vous dire « ${esc(near.street)} » ?<button class="btn" style="margin-top:8px" data-act="usename" data-id="${near.id}">Oui, corriger</button><button class="btn" style="margin-top:8px" data-act="force">Non, garder « ${esc(street)} »</button>`;err.hidden=false;err.scrollIntoView();return}}}
+  if(batRename&&!shop){const ex=byId(batRename);if(ex&&!ex.bat)ex.bat='A'}batRename=null;
   S.lastStreet=sname;S.lastType=formType;
-  if(view.id){Object.assign(byId(view.id),{num,street,stype:formType,sname,digi,code,notes,...(shop?{name}:{})});save();go('building',view.id)}
+  if(view.id){Object.assign(byId(view.id),{num,street,stype:formType,sname,digi,code,notes,...(shop?{name}:{bat})});save();go('building',view.id)}
   else{const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-    S.buildings.push(shop?{id,kind:'shop',name,num,street,stype:formType,sname,digi:false,code:'',notes,floors:[],visits:{}}:{id,num,street,stype:formType,sname,digi,code,notes,floors:newFloors(),visits:{}});save();openBuilding(id)}
+    S.buildings.push(shop?{id,kind:'shop',name,num,street,stype:formType,sname,digi:false,code:'',notes,floors:[],visits:{}}:{id,num,bat,street,stype:formType,sname,digi,code,notes,floors:newFloors(),visits:{}});save();openBuilding(id)}
 }
 
 /* ---------- Réglages ---------- */
@@ -356,7 +369,7 @@ function renderMenu(){
   ${framed?'':`<div class="sec"><h2>Sauvegarde automatique sur GitHub</h2>
     ${sync.repo?`<p>Dépôt privé ${esc(sync.repo)}. Les données partent quand l'application est ouverte et qu'il y a du réseau.</p><div class="msgline" id="sync-msg"></div>
       <button class="btn" data-act="syncnow">Envoyer maintenant</button><button class="btn" data-act="syncrestore">Récupérer depuis GitHub</button><button class="btn" data-act="syncoff">Désactiver et oublier le jeton</button>`
-    :`<p>Il faut un dépôt privé et un jeton limité à ce dépôt (voir LISEZMOI.txt).</p>
+    :`<p>Il faut un dépôt privé et un jeton limité à ce dépôt (voir le README du dépôt de l'application).</p>
       <label>Dépôt (compte/nom)<input id="s-repo" autocomplete="off" autocorrect="off" autocapitalize="off" placeholder="moncompte/tournee-data"></label>
       <label>Jeton d'accès<input id="s-token" type="password" autocomplete="off" autocorrect="off" autocapitalize="off"></label>
       <div class="msgline" id="sync-msg"></div><button class="btn" data-act="syncon">Vérifier et activer</button>`}</div>
@@ -434,7 +447,7 @@ const geoQuery=b=>`${b.num} ${b.street} ${S.postcode} ${S.city}`.replace(/\s+/g,
 function mapState(b){const c=cells(b);if(isShop(b))return c.shop?'d':'n';let any=false,todo=false;b.floors.forEach((f,fi)=>{if(f.off)return;for(let d=0;d<DOORS;d++){let a=c[`${fi}-${d}-0`],z=c[`${fi}-${d}-1`];if(a&&a.s==='-')a=null;if(z&&z.s==='-')z=null;if(a||z)any=true;if(a&&a.s==='A'&&!z)todo=true}});return todo?'a':any?'d':'n'}
 let pinSeen=new Map();
 function addPin(b,layer){const g=b.geo,pk=g.lat.toFixed(5)+','+g.lon.toFixed(5),dup=pinSeen.get(pk)||0;pinSeen.set(pk,dup+1);
-  const m=L.marker([g.lat-dup*0.00007,g.lon],{icon:L.divIcon({className:'pinicon',iconSize:[0,0],html:`<span class="pin ${mapState(b)==='n'?'':mapState(b)} ${g.approx?'approx':''}">${esc(b.num||'•')}${b.digi?'<i class="dg">D</i>':''}${isShop(b)?'<i class="dg">C</i>':''}</span>`})}).addTo(layer);
+  const m=L.marker([g.lat,g.lon],{icon:L.divIcon({className:'pinicon',iconSize:[0,0],html:`<span class="pin ${mapState(b)==='n'?'':mapState(b)} ${g.approx?'approx':''}" style="position:relative;top:${dup*30}px">${esc(b.num||'•')}${b.bat?' '+esc(b.bat):''}${b.digi?'<i class="dg">D</i>':''}${isShop(b)?'<i class="dg">C</i>':''}</span>`})}).addTo(layer);
   const {n,any}=summary(b);
   const shopS=isShop(b)&&cells(b).shop;
   m.bindPopup(`<div class="pop"><b>${esc(isShop(b)?b.name:title(b))}</b>${isShop(b)?`<span>${esc(title(b))}</span>`:''}<div class="sum">${isShop(b)?(shopS?`<span class="chip ${shopS.s}">${SHOPLBL[shopS.s]}</span>`:'Pas encore visité'):any?['X','A','R'].filter(k=>n[k]).map(k=>`<span class="chip ${k}">${k} ${n[k]}</span>`).join(''):'Pas encore visité'}</div>${b.digi?`<span>Digicode${b.code?' : '+esc(b.code):''}</span>`:''}${g.approx?'<span>Position approximative</span>':''}<button>Ouvrir la page</button></div>`);
@@ -502,6 +515,7 @@ document.addEventListener('click',e=>{
   else if(a==='menu')go('menu');
   else if(a==='map')go('map');
   else if(a==='kind')setKind(t.dataset.k);
+  else if(a==='otherbat')otherBat(t.dataset.id);
   else if(a==='shop')tapShop(t.dataset.s);
   else if(a==='fold'){const f=new Set(S.folded||[]),k=t.dataset.k;f.has(k)?f.delete(k):f.add(k);S.folded=[...f];save(false);const sc=document.getElementById('results'),y=sc.scrollTop;renderResults();sc.scrollTop=y}
   else if(a==='update')checkUpdate(true);
